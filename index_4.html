@@ -1,0 +1,875 @@
+<title>Hotel Management System</title>
+<meta name="claude:search" content="A working hotel front-desk console with a stay calendar, reservations, rooms, guests, payments and housekeeping. It enforces the rules of a hotel database: unique emails, valid dates, no double booking, room capacity, positive payments. A Test Lab tab runs 35 software-testing cases against the same rules. Also called a hotel booking system or property management system.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: sticky glass header with segmented nav; one main column; stay calendar is the hero; sheets for every form. */
+:root{
+  --bg:#f3f6f6; --surface:#ffffff; --surface2:#e9eeee; --fg:#122120; --muted:#586968; --line:#dae2e2;
+  --accent:#0b6e75; --accent-soft:#d7edef; --on-solid:#ffffff;
+  --good:#1a7f4b; --good-soft:#ddf2e6; --warn:#9a5a00; --warn-soft:#fcebc9; --bad:#bf312a; --bad-soft:#fbe1de;
+  --glass:rgba(243,246,246,.78); --glass-solid:#f3f6f6; --scrim:rgba(10,20,20,.38);
+  --shadow:0 1px 2px rgba(10,30,30,.06),0 8px 24px rgba(10,30,30,.08);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1415; --surface:#141f20; --surface2:#1d2b2c; --fg:#e8f0ef; --muted:#9bb0ae; --line:#27393a;
+    --accent:#4cc3cb; --accent-soft:#12383b; --on-solid:#04171a;
+    --good:#4cc78b; --good-soft:#12301f; --warn:#f0b24a; --warn-soft:#38290b; --bad:#ff7a70; --bad-soft:#3b1a18;
+    --glass:rgba(12,20,21,.76); --glass-solid:#0c1415; --scrim:rgba(0,0,0,.6);
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.4); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1415; --surface:#141f20; --surface2:#1d2b2c; --fg:#e8f0ef; --muted:#9bb0ae; --line:#27393a;
+  --accent:#4cc3cb; --accent-soft:#12383b; --on-solid:#04171a;
+  --good:#4cc78b; --good-soft:#12301f; --warn:#f0b24a; --warn-soft:#38290b; --bad:#ff7a70; --bad-soft:#3b1a18;
+  --glass:rgba(12,20,21,.76); --glass-solid:#0c1415; --scrim:rgba(0,0,0,.6);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.4); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-optical-sizing:auto}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--glass-solid)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:40;background:var(--glass);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);box-shadow:0 1px 0 var(--line)}
+.bar-in{display:flex;align-items:center;gap:12px;padding-block:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;margin-right:auto}
+.mark{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--on-solid);display:grid;place-items:center;font-size:.72rem;font-weight:700;letter-spacing:.04em}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:.74rem;letter-spacing:0;line-height:1.1}
+.nav{display:flex;gap:4px;overflow-x:auto;padding:3px;background:var(--surface2);border-radius:12px;max-width:100%;scrollbar-width:none;order:3;flex:1 1 100%}
+.nav::-webkit-scrollbar{display:none}
+.nav a{white-space:nowrap;padding:6px 13px;border-radius:9px;color:var(--muted);text-decoration:none;font-weight:550;font-size:.9rem;transition:background .2s,color .2s}
+.nav a:hover{color:var(--fg)}
+.nav a[aria-current="page"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+@media(min-width:900px){.nav{order:0;flex:0 1 auto}}
+.btn{border:0;background:var(--surface2);color:var(--fg);padding:8px 14px;border-radius:10px;font-weight:600;font-size:.88rem;cursor:pointer;transition:transform .1s ease-out,background .2s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--line)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);color:var(--on-solid)}
+.btn.primary:hover{filter:brightness(1.07);background:var(--accent)}
+.btn.danger{color:var(--bad)}
+.btn.armed{background:var(--bad);color:var(--on-solid)}
+.btn.sm{padding:4px 10px;font-size:.8rem;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-block:22px 64px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.page-title{font-size:clamp(1.7rem,4vw,2.2rem);line-height:1.08;letter-spacing:-.025em;font-weight:700;text-wrap:balance}
+.sub{color:var(--muted);margin-top:4px;max-width:60ch}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.card h2{font-size:1rem;letter-spacing:-.01em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.tile .k{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.tile .v{font-size:1.9rem;letter-spacing:-.03em;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.tile .n{font-size:.8rem;color:var(--muted)}
+.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.tbl-wrap{overflow-x:auto;margin-inline:-4px}
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.tbl th{text-align:left;font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650;padding:6px 10px;white-space:nowrap}
+.tbl td{padding:10px;border-top:1px solid var(--line);vertical-align:middle}
+.tbl .num{text-align:right;white-space:nowrap}
+.tbl .act{text-align:right;white-space:nowrap}
+.tbl .act .btn{margin-left:4px}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--surface2)}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:650;white-space:nowrap}
+.b-info{background:var(--accent-soft);color:var(--accent)}
+.b-good{background:var(--good-soft);color:var(--good)}
+.b-warn{background:var(--warn-soft);color:var(--warn)}
+.b-bad{background:var(--bad-soft);color:var(--bad)}
+.b-mute{background:var(--surface2);color:var(--muted)}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:5px 12px;border-radius:8px;font-weight:600;font-size:.84rem;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.search{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 12px;min-width:0;width:min(100%,240px)}
+.list{display:flex;flex-direction:column}
+.list .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list .row:first-child{border-top:0;padding-top:0}
+.list .row .t{min-width:0}
+.empty{color:var(--muted);padding:14px 0;text-align:center}
+/* stay calendar */
+.cal-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.cal{min-width:900px}
+.cal-row{display:grid;grid-template-columns:104px repeat(14,minmax(52px,1fr));border-top:1px solid var(--line);min-height:40px}
+.cal-row:first-child{border-top:0}
+.cal-label{position:sticky;left:0;z-index:3;background:var(--surface);padding:7px 10px;grid-row:1;grid-column:1;display:flex;flex-direction:column;justify-content:center;line-height:1.2;border-right:1px solid var(--line)}
+.cal-label b{font-variant-numeric:tabular-nums}
+.cal-label span{font-size:.7rem;color:var(--muted)}
+.cal-cell{grid-row:1;border-left:1px solid var(--line)}
+.cal-cell.today,.cal-dh.today{background:var(--accent-soft)}
+.cal-cell.maint{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--surface2) 6px 12px)}
+.cal-dh{grid-row:1;text-align:center;font-size:.72rem;color:var(--muted);padding:6px 0;border-left:1px solid var(--line);line-height:1.2;font-variant-numeric:tabular-nums}
+.cal-dh b{display:block;color:var(--fg);font-size:.88rem}
+.stay{grid-row:1;align-self:center;height:26px;margin:0 3px;border-radius:8px;padding:0 9px;font-size:.74rem;font-weight:600;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-solid);background:var(--accent);z-index:2;cursor:pointer;border:0;text-align:left;transition:transform .1s ease-out}
+.stay:active{transform:scale(.98)}
+.stay.checked_in{background:var(--good)}
+.stay.checked_out{background:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+/* rooms */
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.room{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.room .no{font-size:1.35rem;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.room .btns{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.floor{font-size:.74rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:650;margin:16px 0 8px}
+/* board */
+.board{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));align-items:start}
+.col h2{margin-bottom:10px}
+.task{background:var(--surface2);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}
+/* forms and sheets */
+.sheet-root{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.sheet-root.on{display:flex}
+.scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .25s ease}
+.sheet{position:relative;background:var(--surface);border-radius:20px;width:min(100%,600px);max-height:100%;overflow:auto;box-shadow:var(--shadow);padding:20px;opacity:0;transform:translateY(28px) scale(.97);transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .25s ease}
+.sheet-root.open .scrim{opacity:1}
+.sheet-root.open .sheet{opacity:1;transform:none}
+@media(max-width:560px){.sheet-root{align-items:flex-end}.sheet{border-radius:20px 20px 14px 14px}}
+.sheet h2{font-size:1.25rem;letter-spacing:-.02em;margin-bottom:14px}
+.form{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld.wide{grid-column:1/-1}
+.fld>span{font-size:.8rem;font-weight:600;color:var(--muted)}
+.fld small{color:var(--muted);font-size:.74rem}
+.fld input,.fld select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 11px;min-width:0;width:100%}
+@media(max-width:480px){.form{grid-template-columns:1fr}}
+.errs{background:var(--bad-soft);color:var(--bad);border-radius:12px;padding:10px 14px;font-size:.88rem;grid-column:1/-1}
+.errs ul{margin:4px 0 0;padding-left:18px}
+.foot{display:flex;justify-content:flex-end;gap:8px;grid-column:1/-1;margin-top:4px;align-items:center;flex-wrap:wrap}
+.foot .est{margin-right:auto;color:var(--muted);font-size:.86rem}
+.pick{grid-column:1/-1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pick label{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.pick label:first-child{border-top:0}
+.pick label.off{opacity:.55;cursor:not-allowed}
+.pick input[type=number]{width:64px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem;margin-bottom:12px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-variant-numeric:tabular-nums}
+.toasts{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(92vw,420px)}
+.toast{background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:550;box-shadow:var(--shadow);animation:rise .38s cubic-bezier(.32,.72,0,1)}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+.sumbar{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.sumbar .big{font-size:2rem;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.meter{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;flex:1 1 160px;min-width:120px}
+.meter i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .5s cubic-bezier(.32,.72,0,1)}
+.meter i.low{background:var(--bad)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}.sheet{transform:none}}
+</style>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <div class="brand"><div class="mark">HMS</div><div>Hotel Management System<small>Front desk console</small></div></div>
+    <button class="btn sm" data-act="theme" id="theme-btn" aria-label="Switch colour theme">Theme: auto</button>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<div class="sheet-root" id="sheet-root"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+/*ENGINE-START*/
+const DAY = 864e5;
+const pad = n => String(n).padStart(2, '0');
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayStr = () => isoDate(new Date());
+const ms = s => Date.parse(s + 'T00:00:00Z');
+const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(ms(s)) && new Date(ms(s)).toISOString().slice(0, 10) === s;
+const addDays = (s, n) => new Date(ms(s) + n * DAY).toISOString().slice(0, 10);
+const nightsBetween = (a, b) => Math.round((ms(b) - ms(a)) / DAY);
+const nowStamp = () => { const d = new Date(); return `${isoDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+const RES_STATUS = ['confirmed', 'checked_in', 'checked_out', 'cancelled'];
+const RES_FLOW = { confirmed: ['checked_in', 'cancelled'], checked_in: ['checked_out'], checked_out: [], cancelled: [] };
+const PAY_STATUS = ['pending', 'success', 'failed', 'refunded'];
+const PAY_FLOW = { pending: ['success', 'failed'], success: ['refunded'], failed: [], refunded: [] };
+const PAY_METHODS = ['card', 'cash', 'upi'];
+const TASK_STATUS = ['pending', 'in_progress', 'completed'];
+const TASK_FLOW = { pending: ['in_progress'], in_progress: ['completed'], completed: [] };
+const ROOM_STATUS = ['available', 'occupied', 'cleaning', 'maintenance'];
+const ROLES = ['housekeeping', 'front_desk', 'manager', 'maintenance'];
+const label = s => { s = String(s).replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+const ok = id => ({ ok: true, id });
+const fail = (...e) => ({ ok: false, errors: e.flat() });
+const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const str = v => (v == null ? '' : String(v)).trim();
+
+const byId = (db, list, key, id) => db[list].find(x => x[key] === Number(id));
+const typeOf = (db, room) => byId(db, 'roomTypes', 'room_type_id', room.room_type_id);
+const roomNo = (db, id) => { const r = byId(db, 'rooms', 'room_id', id); return r ? r.room_number : '?'; };
+const guestName = (db, id) => { const g = byId(db, 'guests', 'guest_id', id); return g ? `${g.first_name} ${g.last_name}` : 'Unknown'; };
+const resRoomsOf = (db, id) => db.resRooms.filter(x => x.reservation_id === id);
+const resNights = r => nightsBetween(r.check_in, r.check_out);
+const resTotal = (db, r) => resRoomsOf(db, r.reservation_id).reduce((s, x) => s + x.nightly_rate * resNights(r), 0);
+const resPaid = (db, r) => db.payments.filter(p => p.reservation_id === r.reservation_id && p.status === 'success').reduce((s, p) => s + p.amount, 0);
+
+function conflicts(db, roomId, cin, cout, ignoreId) {
+  return db.resRooms.filter(rr => rr.room_id === Number(roomId)).map(rr => byId(db, 'reservations', 'reservation_id', rr.reservation_id))
+    .filter(r => r && r.reservation_id !== ignoreId && r.status !== 'cancelled' && ms(r.check_in) < ms(cout) && ms(r.check_out) > ms(cin));
+}
+
+/* ---- guests ---- */
+function addGuest(db, g) {
+  const e = [], first = str(g.first_name), last = str(g.last_name), email = str(g.email).toLowerCase(), phone = str(g.phone);
+  if (!first) e.push('First name is required.');
+  if (!last) e.push('Last name is required.');
+  if (!email) e.push('Email is required.');
+  else if (!emailRe.test(email)) e.push('Email format is invalid.');
+  else if (db.guests.some(x => x.email === email)) e.push('Email already exists. Guest email must be unique.');
+  if (phone && !/^\d{10}$/.test(phone)) e.push('Phone must be exactly 10 digits.');
+  if (e.length) return fail(e);
+  const id = db.seq.guest++;
+  db.guests.push({ guest_id: id, first_name: first, last_name: last, email, phone, created_at: nowStamp() });
+  return ok(id);
+}
+function deleteGuest(db, id) {
+  const g = byId(db, 'guests', 'guest_id', id); if (!g) return fail('Guest does not exist.');
+  if (db.reservations.some(r => r.guest_id === g.guest_id)) return fail('Guest has reservations. Delete blocked by foreign key.');
+  db.guests = db.guests.filter(x => x !== g); return ok(id);
+}
+
+/* ---- room types and rooms ---- */
+function addRoomType(db, t) {
+  const e = [], name = str(t.name), mo = Number(t.max_occupancy), rate = Number(t.base_rate);
+  if (!name) e.push('Room type name is required.');
+  else if (db.roomTypes.some(x => x.name.toLowerCase() === name.toLowerCase())) e.push('Room type name already exists. Name must be unique.');
+  if (!Number.isInteger(mo) || mo < 1) e.push('Max occupancy must be a whole number of at least 1.');
+  if (!(rate > 0)) e.push('Base rate must be greater than 0.');
+  if (e.length) return fail(e);
+  const id = db.seq.roomType++;
+  db.roomTypes.push({ room_type_id: id, name, max_occupancy: mo, base_rate: rate, description: str(t.description) });
+  return ok(id);
+}
+function updateRoomType(db, id, p) {
+  const t = byId(db, 'roomTypes', 'room_type_id', id); if (!t) return fail('Room type does not exist.');
+  const e = [], mo = Number(p.max_occupancy ?? t.max_occupancy), rate = Number(p.base_rate ?? t.base_rate);
+  if (!Number.isInteger(mo) || mo < 1) e.push('Max occupancy must be a whole number of at least 1.');
+  if (!(rate > 0)) e.push('Base rate must be greater than 0.');
+  if (e.length) return fail(e);
+  t.max_occupancy = mo; t.base_rate = rate; return ok(id);
+}
+function deleteRoomType(db, id) {
+  const t = byId(db, 'roomTypes', 'room_type_id', id); if (!t) return fail('Room type does not exist.');
+  if (db.rooms.some(r => r.room_type_id === t.room_type_id)) return fail('Rooms use this type. Delete blocked by foreign key.');
+  db.roomTypes = db.roomTypes.filter(x => x !== t); return ok(id);
+}
+function addRoom(db, r) {
+  const e = [], no = str(r.room_number), status = r.status || 'available';
+  if (!no) e.push('Room number is required.');
+  else if (db.rooms.some(x => x.room_number === no)) e.push(`Room number ${no} already exists. Room number must be unique.`);
+  if (!byId(db, 'roomTypes', 'room_type_id', r.room_type_id)) e.push('Room type does not exist.');
+  if (!ROOM_STATUS.includes(status)) e.push('Room status is not allowed.');
+  if (e.length) return fail(e);
+  const id = db.seq.room++;
+  db.rooms.push({ room_id: id, room_type_id: Number(r.room_type_id), room_number: no, floor: str(r.floor) || '1', status });
+  return ok(id);
+}
+function deleteRoom(db, id) {
+  const r = byId(db, 'rooms', 'room_id', id); if (!r) return fail('Room does not exist.');
+  if (db.resRooms.some(x => x.room_id === r.room_id)) return fail(`Room ${r.room_number} has reservations. Delete blocked by foreign key.`);
+  if (db.tasks.some(x => x.room_id === r.room_id)) return fail(`Room ${r.room_number} has housekeeping history. Delete blocked.`);
+  db.rooms = db.rooms.filter(x => x !== r); return ok(id);
+}
+function setRoomStatus(db, id, status) {
+  const r = byId(db, 'rooms', 'room_id', id); if (!r) return fail('Room does not exist.');
+  if (!ROOM_STATUS.includes(status)) return fail('Room status is not allowed.');
+  r.status = status; return ok(id);
+}
+
+/* ---- reservations ---- */
+function createReservation(db, r) {
+  const e = [];
+  if (!byId(db, 'guests', 'guest_id', r.guest_id)) e.push('Guest does not exist.');
+  const inOk = validDate(r.check_in), outOk = validDate(r.check_out);
+  if (!inOk) e.push('Check-in date is required.');
+  if (!outOk) e.push('Check-out date is required.');
+  const datesOk = inOk && outOk && ms(r.check_out) > ms(r.check_in);
+  if (inOk && outOk && !datesOk) e.push('Check-out must be after check-in.');
+  const adults = Number(r.adults), children = Number(r.children ?? 0);
+  if (!Number.isInteger(adults) || adults < 1) e.push('At least 1 adult is required.');
+  if (!Number.isInteger(children) || children < 0) e.push('Children cannot be negative.');
+  const rooms = r.rooms || [];
+  if (!rooms.length) e.push('Select at least one room.');
+  const seen = new Set(); let total = 0, occBad = false;
+  rooms.forEach(x => {
+    const room = byId(db, 'rooms', 'room_id', x.room_id);
+    if (!room) { e.push(`Room ${x.room_id} does not exist.`); occBad = true; return; }
+    if (seen.has(room.room_id)) { e.push(`Room ${room.room_number} is selected twice.`); occBad = true; return; }
+    seen.add(room.room_id);
+    const rt = typeOf(db, room), occ = Number(x.occupancy);
+    if (!Number.isInteger(occ) || occ < 1) { e.push(`Room ${room.room_number}: occupancy must be at least 1.`); occBad = true; }
+    else if (occ > rt.max_occupancy) { e.push(`Room ${room.room_number} (${rt.name}) sleeps at most ${rt.max_occupancy}; occupancy ${occ} exceeds the limit.`); occBad = true; }
+    else total += occ;
+    if (room.status === 'maintenance') e.push(`Room ${room.room_number} is under maintenance.`);
+    if (datesOk && conflicts(db, room.room_id, r.check_in, r.check_out).length) e.push(`Room ${room.room_number} is already booked for those dates. Double booking rejected.`);
+  });
+  if (!e.length && !occBad && total !== adults + children) e.push(`Room occupancy adds up to ${total}, but the party is ${adults + children}.`);
+  if (e.length) return fail(e);
+  const id = db.seq.reservation++;
+  db.reservations.push({ reservation_id: id, guest_id: Number(r.guest_id), check_in: r.check_in, check_out: r.check_out, adults, children, status: 'confirmed', booked_at: nowStamp() });
+  rooms.forEach(x => {
+    const room = byId(db, 'rooms', 'room_id', x.room_id);
+    db.resRooms.push({ reservation_room_id: db.seq.resRoom++, reservation_id: id, room_id: room.room_id, nightly_rate: typeOf(db, room).base_rate, occupancy: Number(x.occupancy) });
+  });
+  return ok(id);
+}
+function autoTask(db, roomId) {
+  const staff = db.employees.filter(x => x.role === 'housekeeping' && x.active_status === 'active');
+  if (!staff.length) return;
+  const open = x => db.tasks.filter(t => t.employee_id === x.employee_id && t.status !== 'completed').length;
+  staff.sort((a, b) => open(a) - open(b));
+  db.tasks.push({ task_id: db.seq.task++, room_id: roomId, employee_id: staff[0].employee_id, scheduled_for: todayStr(), status: 'pending', completed_at: null });
+}
+function setReservationStatus(db, id, next) {
+  const r = byId(db, 'reservations', 'reservation_id', id); if (!r) return fail('Reservation does not exist.');
+  if (!RES_STATUS.includes(next)) return fail('Reservation status is not allowed.');
+  if (!RES_FLOW[r.status].includes(next)) return fail(`A ${label(r.status).toLowerCase()} reservation cannot change to ${label(next).toLowerCase()}.`);
+  r.status = next;
+  const rooms = resRoomsOf(db, r.reservation_id);
+  if (next === 'checked_in') rooms.forEach(x => setRoomStatus(db, x.room_id, 'occupied'));
+  if (next === 'checked_out') rooms.forEach(x => { setRoomStatus(db, x.room_id, 'cleaning'); autoTask(db, x.room_id); });
+  return ok(id);
+}
+
+/* ---- payments ---- */
+function addPayment(db, p) {
+  const e = [], amount = Number(p.amount), method = str(p.method), status = str(p.status || 'success'), ref = str(p.transaction_reference);
+  if (!byId(db, 'reservations', 'reservation_id', p.reservation_id)) e.push('Reservation does not exist.');
+  if (p.amount === '' || p.amount == null || !Number.isFinite(amount) || amount <= 0) e.push('Amount must be greater than 0.');
+  else if (Math.round(amount * 100) !== amount * 100 && Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) e.push('Amount can have at most 2 decimals.');
+  if (!PAY_METHODS.includes(method)) e.push(`Method must be one of: ${PAY_METHODS.join(', ')}.`);
+  if (!['pending', 'success', 'failed'].includes(status)) e.push(`Status must be one of: pending, success, failed. "${status}" is not allowed.`);
+  if (ref && db.payments.some(x => x.transaction_reference === ref)) e.push(`Transaction reference ${ref} already exists. Reference must be unique.`);
+  if (e.length) return fail(e);
+  const id = db.seq.payment++;
+  db.payments.push({ payment_id: id, reservation_id: Number(p.reservation_id), amount, method, status, transaction_reference: ref || null, paid_at: status === 'success' ? nowStamp() : null });
+  return ok(id);
+}
+function setPaymentStatus(db, id, next) {
+  const p = byId(db, 'payments', 'payment_id', id); if (!p) return fail('Payment does not exist.');
+  if (!PAY_STATUS.includes(next)) return fail('Payment status is not allowed.');
+  if (!PAY_FLOW[p.status].includes(next)) return fail(`A ${p.status} payment cannot change to ${next}.`);
+  p.status = next; if (next === 'success') p.paid_at = nowStamp(); return ok(id);
+}
+
+/* ---- employees and housekeeping ---- */
+function addEmployee(db, x) {
+  const e = [], first = str(x.first_name), last = str(x.last_name), email = str(x.email).toLowerCase(), role = str(x.role), active = x.active_status || 'active';
+  if (!first) e.push('First name is required.');
+  if (!last) e.push('Last name is required.');
+  if (!ROLES.includes(role)) e.push('Role is not allowed.');
+  if (!email) e.push('Email is required.');
+  else if (!emailRe.test(email)) e.push('Email format is invalid.');
+  else if (db.employees.some(y => y.email === email)) e.push('Email already exists. Employee email must be unique.');
+  if (!['active', 'inactive'].includes(active)) e.push('Active status must be active or inactive.');
+  if (e.length) return fail(e);
+  const id = db.seq.employee++;
+  db.employees.push({ employee_id: id, first_name: first, last_name: last, role, email, active_status: active });
+  return ok(id);
+}
+function deleteEmployee(db, id) {
+  const x = byId(db, 'employees', 'employee_id', id); if (!x) return fail('Employee does not exist.');
+  if (db.tasks.some(t => t.employee_id === x.employee_id)) return fail('Employee has housekeeping tasks. Delete blocked by foreign key.');
+  db.employees = db.employees.filter(y => y !== x); return ok(id);
+}
+function addTask(db, t) {
+  const e = [], room = byId(db, 'rooms', 'room_id', t.room_id), emp = byId(db, 'employees', 'employee_id', t.employee_id);
+  if (!room) e.push('Room does not exist.');
+  if (!emp) e.push('Employee does not exist.'); else if (emp.active_status !== 'active') e.push('Employee is inactive.');
+  if (!validDate(t.scheduled_for)) e.push('Scheduled date is required.');
+  if (e.length) return fail(e);
+  const id = db.seq.task++;
+  db.tasks.push({ task_id: id, room_id: room.room_id, employee_id: emp.employee_id, scheduled_for: t.scheduled_for, status: 'pending', completed_at: null });
+  return ok(id);
+}
+function updateTask(db, id, patch) {
+  const t = byId(db, 'tasks', 'task_id', id); if (!t) return fail('Task does not exist.');
+  const next = patch.status ?? t.status;
+  if (!TASK_STATUS.includes(next)) return fail('Task status is not allowed.');
+  if (next !== t.status && !TASK_FLOW[t.status].includes(next)) return fail('A task moves pending, then in progress, then completed.');
+  if (patch.completed_at && next !== 'completed') return fail('Completion time can only be set on a completed task.');
+  t.status = next;
+  if (next === 'completed') {
+    t.completed_at = patch.completed_at || t.completed_at || nowStamp();
+    const room = byId(db, 'rooms', 'room_id', t.room_id);
+    if (room && room.status === 'cleaning') room.status = 'available';
+  } else t.completed_at = null;
+  return ok(id);
+}
+
+/* ---- seed data ---- */
+function seedDb() {
+  const db = { guests: [], roomTypes: [], rooms: [], reservations: [], resRooms: [], payments: [], employees: [], tasks: [],
+    seq: { guest: 1, roomType: 1, room: 1, reservation: 1, resRoom: 1, payment: 1, employee: 1, task: 1 } };
+  const must = r => { if (!r.ok) throw new Error(r.errors.join('; ')); return r.id; };
+  const T = todayStr(), d = n => addDays(T, n);
+  [['Standard', 2, 3200, 'Queen bed, city view'], ['Deluxe', 3, 4500, 'King bed, sofa, balcony'], ['Family Suite', 4, 7800, 'Two bedrooms and a lounge']]
+    .forEach(([name, m, b, desc]) => must(addRoomType(db, { name, max_occupancy: m, base_rate: b, description: desc })));
+  [['101', 1, '1'], ['102', 1, '1'], ['103', 1, '1'], ['104', 1, '1'], ['201', 2, '2'], ['202', 2, '2'], ['203', 2, '2'], ['204', 2, '2', 'maintenance'], ['301', 3, '3'], ['302', 3, '3']]
+    .forEach(([n, t, f, s]) => must(addRoom(db, { room_number: n, room_type_id: t, floor: f, status: s })));
+  [['Priya', 'Nair', 'priya.nair@example.com', '9810011223'], ['Arjun', 'Mehta', 'arjun.mehta@example.com', '9822233445'], ['Sara', 'Khan', 'sara.khan@example.com', '9833344556'],
+   ['Vikram', 'Singh', 'vikram.singh@example.com', '9844455667'], ['Neha', 'Verma', 'neha.verma@example.com', '9855566778'], ['Daniel', 'Fernandes', 'daniel.f@example.com', '9866677889']]
+    .forEach(([a, b, c, p]) => must(addGuest(db, { first_name: a, last_name: b, email: c, phone: p })));
+  [['Meena', 'Joshi', 'housekeeping', 'meena.joshi@example.com', 'active'], ['Imran', 'Sheikh', 'housekeeping', 'imran.sheikh@example.com', 'active'], ["Joseph", "D'Souza", 'housekeeping', 'joseph.d@example.com', 'active'],
+   ['Kavita', 'Rao', 'front_desk', 'kavita.rao@example.com', 'active'], ['Rahul', 'Bose', 'manager', 'rahul.bose@example.com', 'active'], ['Latha', 'Iyer', 'housekeeping', 'latha.iyer@example.com', 'inactive']]
+    .forEach(([a, b, r, e, s]) => must(addEmployee(db, { first_name: a, last_name: b, role: r, email: e, active_status: s })));
+  const rid = no => db.rooms.find(r => r.room_number === no).room_id;
+  const book = (g, i, o, a, c, rooms) => must(createReservation(db, { guest_id: g, check_in: d(i), check_out: d(o), adults: a, children: c, rooms: rooms.map(([n, q]) => ({ room_id: rid(n), occupancy: q })) }));
+  const r1 = book(1, -1, 2, 2, 0, [['101', 2]]);
+  const r2 = book(2, 0, 3, 3, 1, [['201', 2], ['202', 2]]);
+  book(3, 2, 4, 1, 0, [['101', 1]]);
+  const r4 = book(4, 1, 6, 3, 1, [['301', 4]]);
+  const r5 = book(5, -4, -1, 2, 0, [['203', 2]]);
+  const r6 = book(6, 3, 5, 2, 0, [['102', 2]]);
+  book(5, 5, 7, 2, 0, [['102', 2]]);
+  const set = (id, s) => { byId(db, 'reservations', 'reservation_id', id).status = s; };
+  set(r1, 'checked_in'); setRoomStatus(db, rid('101'), 'occupied');
+  set(r5, 'checked_out'); setRoomStatus(db, rid('203'), 'cleaning');
+  set(r6, 'cancelled');
+  const pay = (r, a, m, s, ref) => must(addPayment(db, { reservation_id: r, amount: a, method: m, status: s, transaction_reference: ref }));
+  pay(r1, 4800, 'card', 'success', 'TXN-2001'); pay(r1, 4800, 'upi', 'pending', 'TXN-2002');
+  pay(r2, 5000, 'upi', 'success', 'TXN-2003'); pay(r5, 13500, 'card', 'success', 'TXN-2004'); pay(r4, 10000, 'card', 'failed', 'TXN-2005');
+  must(addTask(db, { room_id: rid('203'), employee_id: 1, scheduled_for: T }));
+  const t2 = must(addTask(db, { room_id: rid('104'), employee_id: 2, scheduled_for: T })); must(updateTask(db, t2, { status: 'in_progress' }));
+  const t3 = must(addTask(db, { room_id: rid('102'), employee_id: 3, scheduled_for: d(-1) })); must(updateTask(db, t3, { status: 'in_progress' })); must(updateTask(db, t3, { status: 'completed' }));
+  return db;
+}
+
+/* ---- the 35 test cases of the project, run against the engine above ---- */
+function buildTests() {
+  const T = [];
+  const t = (id, area, scenario, expected, fn) => T.push({ id, area, scenario, expected, fn });
+  const rid = (db, no) => db.rooms.find(r => r.room_number === no).room_id;
+  const rt = (db, name) => db.roomTypes.find(x => x.name === name).room_type_id;
+  const has = (res, re) => !res.ok && res.errors.some(x => re.test(x));
+  const verdict = (pass, actual) => ({ pass: !!pass, actual });
+  const errTxt = r => r.ok ? 'Accepted' : r.errors[0];
+  const stay = (db, no, i, o, occ = 2, g = 1) => createReservation(db, { guest_id: g, check_in: i, check_out: o, adults: occ, children: 0, rooms: [{ room_id: rid(db, no), occupancy: occ }] });
+  const P = { guest: { first_name: 'Asha', last_name: 'Rao', email: 'asha@mail.com', phone: '9876543210' } };
+
+  t('TC01', 'Guest', 'Register with valid data', 'Guest saved with new id and created_at', db => {
+    const r = addGuest(db, P.guest), g = r.ok && byId(db, 'guests', 'guest_id', r.id);
+    return verdict(r.ok && g.created_at && g.guest_id, r.ok ? `Saved as guest ${r.id}` : errTxt(r)); });
+  t('TC02', 'Guest', 'Duplicate email', 'Second guest rejected: email must be unique', db => {
+    addGuest(db, P.guest); const n = db.guests.length, r = addGuest(db, { ...P.guest, first_name: 'Ravi' });
+    return verdict(has(r, /unique/i) && db.guests.length === n, errTxt(r)); });
+  t('TC03', 'Guest', 'Email left blank', 'Rejected: email is required', db => { const r = addGuest(db, { ...P.guest, email: '' }); return verdict(has(r, /email is required/i), errTxt(r)); });
+  t('TC04', 'Guest', 'Invalid email format', 'Rejected with format error', db => { const r = addGuest(db, { ...P.guest, email: 'asha@@mail' }); return verdict(has(r, /format/i), errTxt(r)); });
+  t('TC05', 'Room', 'Add room with a new number', 'Room created with status available', db => {
+    const r = addRoom(db, { room_number: '501', room_type_id: rt(db, 'Deluxe'), floor: '5' }); const x = r.ok && byId(db, 'rooms', 'room_id', r.id);
+    return verdict(r.ok && x.status === 'available', r.ok ? `Room 501 is ${x.status}` : errTxt(r)); });
+  t('TC06', 'Room', 'Duplicate room number', 'Rejected: room number must be unique', db => { const r = addRoom(db, { room_number: '101', room_type_id: 1 }); return verdict(has(r, /unique/i), errTxt(r)); });
+  t('TC07', 'Room', 'Unknown room type', 'Rejected: foreign key violation', db => { const r = addRoom(db, { room_number: '502', room_type_id: 999 }); return verdict(has(r, /type does not exist/i), errTxt(r)); });
+  t('TC08', 'Room type', 'Duplicate type name', 'Rejected: name must be unique', db => { const r = addRoomType(db, { name: 'Deluxe', max_occupancy: 2, base_rate: 1000 }); return verdict(has(r, /unique/i), errTxt(r)); });
+  t('TC09', 'Reservation', 'Valid booking', 'Created as confirmed with one RESERVATION_ROOM row', db => {
+    const r = stay(db, '103', '2027-06-10', '2027-06-12'); const x = r.ok && byId(db, 'reservations', 'reservation_id', r.id);
+    return verdict(r.ok && x.status === 'confirmed' && resRoomsOf(db, r.id).length === 1, r.ok ? `Reservation ${r.id} ${x.status}, ${resRoomsOf(db, r.id).length} room row` : errTxt(r)); });
+  t('TC10', 'Reservation', 'Check-out before check-in', 'Rejected with date error', db => { const r = stay(db, '103', '2027-06-17', '2027-06-15'); return verdict(has(r, /after check-in/i), errTxt(r)); });
+  t('TC11', 'Reservation', 'Same-day check-in and check-out', 'Rejected: check-out must be after check-in', db => { const r = stay(db, '103', '2027-06-15', '2027-06-15'); return verdict(has(r, /after check-in/i), errTxt(r)); });
+  t('TC12', 'Reservation', 'Unknown guest', 'Rejected: guest does not exist', db => { const r = stay(db, '103', '2027-06-10', '2027-06-12', 2, 9999); return verdict(has(r, /guest does not exist/i), errTxt(r)); });
+  t('TC13', 'Reservation', 'Zero adults', 'Rejected: at least one adult', db => { const r = createReservation(db, { guest_id: 1, check_in: '2027-06-10', check_out: '2027-06-12', adults: 0, children: 1, rooms: [{ room_id: rid(db, '103'), occupancy: 1 }] }); return verdict(has(r, /1 adult/i), errTxt(r)); });
+  t('TC14', 'Reservation', 'Negative children', 'Rejected with validation error', db => { const r = createReservation(db, { guest_id: 1, check_in: '2027-06-10', check_out: '2027-06-12', adults: 2, children: -1, rooms: [{ room_id: rid(db, '103'), occupancy: 1 }] }); return verdict(has(r, /children cannot be negative/i), errTxt(r)); });
+  t('TC15', 'Reservation', 'Multi-room booking', 'Two RESERVATION_ROOM rows on one reservation', db => {
+    const r = createReservation(db, { guest_id: 1, check_in: '2027-06-10', check_out: '2027-06-12', adults: 2, children: 2, rooms: [{ room_id: rid(db, '103'), occupancy: 2 }, { room_id: rid(db, '104'), occupancy: 2 }] });
+    const n = r.ok ? resRoomsOf(db, r.id).length : 0; return verdict(r.ok && n === 2, r.ok ? `${n} room rows on reservation ${r.id}` : errTxt(r)); });
+  t('TC16', 'Reservation', 'Reservation with no room', 'Rejected: at least one room required', db => { const r = createReservation(db, { guest_id: 1, check_in: '2027-06-10', check_out: '2027-06-12', adults: 2, children: 0, rooms: [] }); return verdict(has(r, /at least one room/i), errTxt(r)); });
+  t('TC17', 'Availability', 'Overlapping stay on the same room', 'Second booking rejected as double booking', db => {
+    stay(db, '103', '2027-01-15', '2027-01-17'); const r = stay(db, '103', '2027-01-16', '2027-01-18', 2, 2); return verdict(has(r, /double booking/i), errTxt(r)); });
+  t('TC18', 'Availability', 'Back-to-back stay', 'Accepted: check-out day equals next check-in', db => {
+    stay(db, '103', '2027-01-15', '2027-01-17'); const r = stay(db, '103', '2027-01-17', '2027-01-19', 2, 2); return verdict(r.ok, errTxt(r)); });
+  t('TC19', 'Availability', 'Cancelled stay frees the room', 'New booking for the same dates accepted', db => {
+    const a = stay(db, '103', '2027-01-15', '2027-01-17'); setReservationStatus(db, a.id, 'cancelled'); const r = stay(db, '103', '2027-01-15', '2027-01-17', 2, 2); return verdict(r.ok, errTxt(r)); });
+  t('TC20', 'Capacity', 'Occupancy above the room limit', 'Rejected: exceeds max occupancy', db => { const r = stay(db, '101', '2027-06-10', '2027-06-12', 3); return verdict(has(r, /at most 2/i), errTxt(r)); });
+  t('TC21', 'Capacity', 'Occupancy at the limit', 'Accepted', db => { const r = stay(db, '101', '2027-06-10', '2027-06-12', 2); return verdict(r.ok, errTxt(r)); });
+  t('TC22', 'Rate', 'Rate stored at booking time', 'Existing nightly rate stays 3200 after base rate change', db => {
+    const r = stay(db, '103', '2027-06-10', '2027-06-12'); updateRoomType(db, rt(db, 'Standard'), { base_rate: 4500 }); const rr = resRoomsOf(db, r.id)[0];
+    return verdict(rr.nightly_rate === 3200, `Stored rate ${rr.nightly_rate}, new base rate 4500`); });
+  t('TC23', 'Payment', 'Valid payment', 'Saved with status success and paid_at set', db => {
+    const r = addPayment(db, { reservation_id: 2, amount: 8000, method: 'card', status: 'success', transaction_reference: 'TXN1001' }); const p = r.ok && byId(db, 'payments', 'payment_id', r.id);
+    return verdict(r.ok && p.status === 'success' && p.paid_at, r.ok ? `Payment ${r.id} ${p.status} at ${p.paid_at}` : errTxt(r)); });
+  t('TC24', 'Payment', 'Zero amount', 'Rejected: amount must be positive', db => { const r = addPayment(db, { reservation_id: 2, amount: 0, method: 'card', status: 'success' }); return verdict(has(r, /greater than 0/i), errTxt(r)); });
+  t('TC25', 'Payment', 'Negative amount', 'Rejected', db => { const r = addPayment(db, { reservation_id: 2, amount: -500, method: 'card', status: 'success' }); return verdict(has(r, /greater than 0/i), errTxt(r)); });
+  t('TC26', 'Payment', 'Duplicate transaction reference', 'Rejected: reference must be unique', db => {
+    addPayment(db, { reservation_id: 2, amount: 100, method: 'card', status: 'success', transaction_reference: 'TXN1001' });
+    const r = addPayment(db, { reservation_id: 2, amount: 100, method: 'card', status: 'success', transaction_reference: 'TXN1001' }); return verdict(has(r, /unique/i), errTxt(r)); });
+  t('TC27', 'Payment', 'Invalid status', 'Rejected: not an allowed value', db => { const r = addPayment(db, { reservation_id: 2, amount: 100, method: 'card', status: 'done' }); return verdict(has(r, /not allowed/i), errTxt(r)); });
+  t('TC28', 'Payment', 'Two installments', 'Both saved; installments total 8000', db => {
+    const a = addPayment(db, { reservation_id: 4, amount: 4000, method: 'card', status: 'success' }), b = addPayment(db, { reservation_id: 4, amount: 4000, method: 'cash', status: 'success' });
+    const sum = db.payments.filter(p => p.reservation_id === 4 && [a.id, b.id].includes(p.payment_id)).reduce((s, p) => s + p.amount, 0); return verdict(a.ok && b.ok && sum === 8000, `Installments total ${sum}`); });
+  t('TC29', 'Payment', 'Payment for a missing reservation', 'Rejected: foreign key violation', db => { const r = addPayment(db, { reservation_id: 9999, amount: 100, method: 'card', status: 'success' }); return verdict(has(r, /reservation does not exist/i), errTxt(r)); });
+  t('TC30', 'Housekeeping', 'Create a task', 'Saved as pending with no completed_at', db => {
+    const r = addTask(db, { room_id: rid(db, '101'), employee_id: 1, scheduled_for: todayStr() }); const x = r.ok && byId(db, 'tasks', 'task_id', r.id);
+    return verdict(r.ok && x.status === 'pending' && x.completed_at === null, r.ok ? `Task ${r.id} ${x.status}, completed_at ${x.completed_at}` : errTxt(r)); });
+  t('TC31', 'Housekeeping', 'Move pending, in progress, completed', 'completed_at set only at completed', db => {
+    const id = addTask(db, { room_id: rid(db, '101'), employee_id: 1, scheduled_for: todayStr() }).id; updateTask(db, id, { status: 'in_progress' });
+    const mid = byId(db, 'tasks', 'task_id', id).completed_at; updateTask(db, id, { status: 'completed' }); const end = byId(db, 'tasks', 'task_id', id).completed_at;
+    return verdict(mid === null && !!end, `In progress: ${mid}. Completed: ${end}`); });
+  t('TC32', 'Housekeeping', 'Completion time on a pending task', 'Rejected', db => {
+    const id = addTask(db, { room_id: rid(db, '101'), employee_id: 1, scheduled_for: todayStr() }).id; const r = updateTask(db, id, { completed_at: '2027-06-01 10:00' }); return verdict(has(r, /only be set on a completed/i), errTxt(r)); });
+  t('TC33', 'Employee', 'Duplicate employee email', 'Rejected: email must be unique', db => { const r = addEmployee(db, { first_name: 'A', last_name: 'B', role: 'manager', email: 'rahul.bose@example.com' }); return verdict(has(r, /unique/i), errTxt(r)); });
+  t('TC34', 'Delete', 'Delete a guest who has reservations', 'Blocked by foreign key', db => { const r = deleteGuest(db, 1); return verdict(has(r, /blocked/i) && !!byId(db, 'guests', 'guest_id', 1), errTxt(r)); });
+  t('TC35', 'Delete', 'Delete a room with bookings', 'Blocked; room stays', db => { const r = deleteRoom(db, rid(db, '101')); return verdict(has(r, /blocked/i) && !!byId(db, 'rooms', 'room_id', rid(db, '101')), errTxt(r)); });
+  return T;
+}
+function runAllTests() {
+  return buildTests().map(tc => {
+    let res; try { res = tc.fn(seedDb()); } catch (err) { res = { pass: false, actual: 'Error: ' + err.message }; }
+    return { id: tc.id, area: tc.area, scenario: tc.scenario, expected: tc.expected, pass: res.pass, actual: res.actual };
+  });
+}
+/*ENGINE-END*/
+
+/* ================= UI ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const KEY = 'hms-db-v1';
+let db;
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) { const x = JSON.parse(raw); if (x && x.seq && x.guests) return x; } } catch (e) {}
+  return seedDb();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} }
+db = load();
+
+const VIEWS = [['dashboard', 'Dashboard'], ['reservations', 'Reservations'], ['rooms', 'Rooms'], ['guests', 'Guests'], ['payments', 'Payments'], ['housekeeping', 'Housekeeping'], ['testlab', 'Test Lab']];
+const ui = { view: 'dashboard', resFilter: 'all', q: '', payFilter: 'all', avail: null, arm: null, tests: null };
+const badgeCls = { confirmed: 'info', checked_in: 'good', checked_out: 'mute', cancelled: 'bad', pending: 'warn', success: 'good', failed: 'bad', refunded: 'mute', in_progress: 'info', completed: 'good', available: 'good', occupied: 'info', cleaning: 'warn', maintenance: 'bad', active: 'good', inactive: 'mute' };
+const badge = s => `<span class="badge b-${badgeCls[s] || 'mute'}">${esc(label(s))}</span>`;
+
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+function commit(msg) { save(); render(); if (msg) toast(msg); }
+function run(res, okMsg) { if (res.ok) commit(okMsg); else { toast(res.errors[0]); } return res; }
+function armed(key) { return ui.arm === key; }
+function delBtn(act, id, text = 'Delete') { const k = act + id; return `<button class="btn sm ${armed(k) ? 'armed' : 'danger'}" data-act="${act}" data-id="${id}">${armed(k) ? 'Sure?' : text}</button>`; }
+
+/* ---- shell ---- */
+function renderNav() {
+  $('#nav').innerHTML = VIEWS.map(([k, n]) => `<a href="#${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+}
+function head(title, sub, actions = '') {
+  return `<div class="head"><div><h1 class="page-title">${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="actions">${actions}</div></div>`;
+}
+function render() {
+  renderNav();
+  const fn = { dashboard: vDashboard, reservations: vReservations, rooms: vRooms, guests: vGuests, payments: vPayments, housekeeping: vHousekeeping, testlab: vTestLab }[ui.view];
+  $('#main').innerHTML = fn();
+  document.title = 'Hotel Management System';
+}
+
+/* ---- dashboard ---- */
+function vDashboard() {
+  const T = todayStr(), live = db.reservations.filter(r => r.status !== 'cancelled');
+  const arrivals = db.reservations.filter(r => r.status === 'confirmed' && r.check_in === T);
+  const departures = db.reservations.filter(r => r.status === 'checked_in' && r.check_out === T);
+  const inHouse = db.reservations.filter(r => r.status === 'checked_in');
+  const sellable = db.rooms.filter(r => r.status !== 'maintenance');
+  const occupied = sellable.filter(rm => conflicts(db, rm.room_id, T, addDays(T, 1)).length).length;
+  const pct = sellable.length ? Math.round(occupied / sellable.length * 100) : 0;
+  const received = db.payments.filter(p => p.status === 'success').reduce((s, p) => s + p.amount, 0);
+  const openTasks = db.tasks.filter(t => t.status !== 'completed').length;
+  const list = (rs, empty) => rs.length ? `<div class="list">${rs.map(r => `<div class="row"><div class="t"><b>${esc(guestName(db, r.guest_id))}</b><div class="muted small">Room ${resRoomsOf(db, r.reservation_id).map(x => esc(roomNo(db, x.room_id))).join(', ')} · ${resNights(r)} night${resNights(r) > 1 ? 's' : ''}</div></div>
+    <button class="btn sm primary" data-act="res-status" data-id="${r.reservation_id}" data-next="${r.status === 'confirmed' ? 'checked_in' : 'checked_out'}">${r.status === 'confirmed' ? 'Check in' : 'Check out'}</button></div>`).join('')}</div>` : `<div class="empty">${empty}</div>`;
+  return head('Dashboard', `Front desk view for ${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}.`,
+      `<button class="btn primary" data-act="new-res">New reservation</button>`) + `
+  <div class="grid tiles">
+    <div class="tile"><div class="k">Occupancy tonight</div><div class="v">${pct}%</div><div class="n">${occupied} of ${sellable.length} sellable rooms</div></div>
+    <div class="tile"><div class="k">In house</div><div class="v">${inHouse.length}</div><div class="n">${inHouse.reduce((s, r) => s + r.adults + r.children, 0)} guests</div></div>
+    <div class="tile"><div class="k">Arrivals today</div><div class="v">${arrivals.length}</div><div class="n">${departures.length} departing</div></div>
+    <div class="tile"><div class="k">Payments received</div><div class="v">${money(received)}</div><div class="n">${db.payments.filter(p => p.status === 'pending').length} pending</div></div>
+    <div class="tile"><div class="k">Cleaning queue</div><div class="v">${openTasks}</div><div class="n">open housekeeping tasks</div></div>
+  </div>
+  <section class="card" style="margin-bottom:14px"><h2>Stay calendar <span class="legend"><span><i style="background:var(--accent)"></i>Confirmed</span><span><i style="background:var(--good)"></i>In house</span><span><i style="background:var(--muted)"></i>Checked out</span></span></h2>
+    ${calendar()}
+    <p class="muted small" style="margin-top:8px">Each bar covers the nights of a stay. A guest leaving on the day another arrives sits right beside the next bar.</p></section>
+  <div class="grid two">
+    <section class="card"><h2>Arriving today</h2>${list(arrivals, 'No arrivals left today.')}</section>
+    <section class="card"><h2>Departing today</h2>${list(departures, 'No departures today.')}</section>
+  </div>
+  <p style="margin-top:22px"><button class="btn sm ${armed('reset') ? 'armed' : ''}" data-act="reset">${armed('reset') ? 'Click again to reset all data' : 'Reset demo data'}</button> <span class="muted small">Changes are kept in this browser only.</span></p>`;
+}
+function calendar() {
+  const T = todayStr(), S = addDays(T, -1), N = 14;
+  const days = Array.from({ length: N }, (_, i) => addDays(S, i));
+  const hdr = `<div class="cal-row"><div class="cal-label" style="border-right:1px solid var(--line)"><b>Room</b></div>${days.map((d, i) => { const dt = new Date(ms(d)); return `<div class="cal-dh ${d === T ? 'today' : ''}" style="grid-column:${i + 2}">${dt.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' })}<b>${dt.getUTCDate()}</b></div>`; }).join('')}</div>`;
+  const rows = db.rooms.slice().sort((a, b) => a.room_number.localeCompare(b.room_number)).map(room => {
+    const cells = days.map((d, i) => `<div class="cal-cell ${d === T ? 'today' : ''} ${room.status === 'maintenance' ? 'maint' : ''}" style="grid-column:${i + 2}"></div>`).join('');
+    const bars = db.resRooms.filter(x => x.room_id === room.room_id).map(x => byId(db, 'reservations', 'reservation_id', x.reservation_id)).filter(r => r && r.status !== 'cancelled').map(r => {
+      const s = Math.max(0, nightsBetween(S, r.check_in)), e = Math.min(N, nightsBetween(S, r.check_out)); if (e <= s) return '';
+      return `<button class="stay ${r.status}" style="grid-column:${s + 2}/${e + 2}" data-act="res-detail" data-id="${r.reservation_id}" title="${esc(guestName(db, r.guest_id))}, ${r.check_in} to ${r.check_out}">${esc(guestName(db, r.guest_id))}</button>`;
+    }).join('');
+    return `<div class="cal-row"><div class="cal-label"><b>${esc(room.room_number)}</b><span>${esc(typeOf(db, room).name)}</span></div>${cells}${bars}</div>`;
+  }).join('');
+  return `<div class="cal-wrap"><div class="cal">${hdr}${rows}</div></div>`;
+}
+
+/* ---- reservations ---- */
+function vReservations() {
+  const T = todayStr(), q = ui.q.toLowerCase();
+  const f = { all: () => true, upcoming: r => r.status === 'confirmed', inhouse: r => r.status === 'checked_in', past: r => r.status === 'checked_out', cancelled: r => r.status === 'cancelled' }[ui.resFilter];
+  const rows = db.reservations.filter(f).filter(r => !q || guestName(db, r.guest_id).toLowerCase().includes(q) || resRoomsOf(db, r.reservation_id).some(x => roomNo(db, x.room_id).includes(q)) || String(r.reservation_id) === q)
+    .sort((a, b) => b.check_in.localeCompare(a.check_in));
+  const seg = [['all', 'All'], ['upcoming', 'Upcoming'], ['inhouse', 'In house'], ['past', 'Past'], ['cancelled', 'Cancelled']].map(([k, n]) => `<button data-act="res-filter" data-id="${k}" aria-pressed="${ui.resFilter === k}">${n}</button>`).join('');
+  const body = rows.map(r => {
+    const total = resTotal(db, r), paid = resPaid(db, r), acts = [];
+    if (r.status === 'confirmed') acts.push(`<button class="btn sm primary" data-act="res-status" data-id="${r.reservation_id}" data-next="checked_in">Check in</button>`, delBtn('res-cancel', r.reservation_id, 'Cancel'));
+    if (r.status === 'checked_in') acts.push(`<button class="btn sm primary" data-act="res-status" data-id="${r.reservation_id}" data-next="checked_out">Check out</button>`);
+    return `<tr class="click" data-act="res-detail" data-id="${r.reservation_id}"><td>#${r.reservation_id}</td><td><b>${esc(guestName(db, r.guest_id))}</b><div class="muted small">${r.adults} adult${r.adults > 1 ? 's' : ''}${r.children ? `, ${r.children} child${r.children > 1 ? 'ren' : ''}` : ''}</div></td>
+      <td>${resRoomsOf(db, r.reservation_id).map(x => esc(roomNo(db, x.room_id))).join(', ')}</td><td>${esc(r.check_in)} <span class="muted">to</span> ${esc(r.check_out)}<div class="muted small">${resNights(r)} night${resNights(r) > 1 ? 's' : ''}</div></td>
+      <td>${badge(r.status)}</td><td class="num">${money(total)}<div class="muted small">${money(paid)} paid</div></td><td class="act" data-stop="1">${acts.join('')}</td></tr>`;
+  }).join('');
+  return head('Reservations', 'Create stays, move them through check-in and check-out, and see what is paid.', `<button class="btn primary" data-act="new-res">New reservation</button>`) + `
+  <div class="toolbar"><div class="seg" role="group" aria-label="Filter">${seg}</div><input class="search" id="q" type="search" placeholder="Search guest or room" value="${esc(ui.q)}" aria-label="Search reservations"></div>
+  <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Guest</th><th>Rooms</th><th>Stay</th><th>Status</th><th class="num">Total</th><th></th></tr></thead><tbody>${body || `<tr><td colspan="7" class="empty">No reservations match.</td></tr>`}</tbody></table></div></div>`;
+}
+
+/* ---- rooms ---- */
+function vRooms() {
+  const T = todayStr();
+  const floors = [...new Set(db.rooms.map(r => r.floor))].sort();
+  let avail = '';
+  if (ui.avail) {
+    const { cin, cout } = ui.avail;
+    if (!validDate(cin) || !validDate(cout) || ms(cout) <= ms(cin)) avail = `<div class="errs">Check-out must be after check-in.</div>`;
+    else {
+      const free = db.rooms.filter(r => r.status !== 'maintenance' && !conflicts(db, r.room_id, cin, cout).length);
+      avail = free.length ? `<div class="list" style="margin-top:12px">${free.map(r => `<div class="row"><div class="t"><b>Room ${esc(r.room_number)}</b> <span class="muted">${esc(typeOf(db, r).name)}, sleeps ${typeOf(db, r).max_occupancy}</span></div><div>${money(typeOf(db, r).base_rate)} <span class="muted small">per night</span> <button class="btn sm primary" data-act="book-room" data-id="${r.room_id}">Book</button></div></div>`).join('')}</div>` : `<div class="empty">No rooms are free for those dates.</div>`;
+    }
+  }
+  const ui2 = ui.avail || { cin: T, cout: addDays(T, 2) };
+  const types = db.roomTypes.map(t => `<tr><td><b>${esc(t.name)}</b><div class="muted small">${esc(t.description)}</div></td><td class="num">${t.max_occupancy}</td><td class="num">${money(t.base_rate)}</td><td class="num">${db.rooms.filter(r => r.room_type_id === t.room_type_id).length}</td>
+    <td class="act"><button class="btn sm" data-act="edit-type" data-id="${t.room_type_id}">Edit</button>${delBtn('del-type', t.room_type_id)}</td></tr>`).join('');
+  const grid = floors.map(f => `<div class="floor">Floor ${esc(f)}</div><div class="rooms">${db.rooms.filter(r => r.floor === f).sort((a, b) => a.room_number.localeCompare(b.room_number)).map(r => {
+    const cur = db.resRooms.filter(x => x.room_id === r.room_id).map(x => byId(db, 'reservations', 'reservation_id', x.reservation_id)).find(x => x && x.status === 'checked_in');
+    return `<div class="room"><div style="display:flex;justify-content:space-between;align-items:center"><span class="no">${esc(r.room_number)}</span>${badge(r.status)}</div><div class="muted small">${esc(typeOf(db, r).name)} · ${money(typeOf(db, r).base_rate)}</div>
+      <div class="small">${cur ? esc(guestName(db, cur.guest_id)) : '<span class="muted">Vacant</span>'}</div>
+      <div class="btns">${r.status === 'maintenance' ? `<button class="btn sm" data-act="room-ready" data-id="${r.room_id}">Back in service</button>` : (r.status === 'available' ? `<button class="btn sm" data-act="room-maint" data-id="${r.room_id}">Maintenance</button>` : '')}${delBtn('del-room', r.room_id)}</div></div>`;
+  }).join('')}</div>`).join('');
+  return head('Rooms', 'Inventory, room types and an availability check that follows the booking rules.', `<button class="btn" data-act="new-type">New room type</button><button class="btn primary" data-act="new-room">New room</button>`) + `
+  <section class="card" style="margin-bottom:14px"><h2>Check availability</h2>
+    <form id="avail-form" class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end">
+      <label class="fld"><span>Check-in</span><input id="av-in" type="date" value="${esc(ui2.cin)}"></label>
+      <label class="fld"><span>Check-out</span><input id="av-out" type="date" value="${esc(ui2.cout)}"></label>
+      <div><button class="btn primary" type="submit">Find rooms</button></div></form>${avail}</section>
+  <section class="card" style="margin-bottom:14px"><h2>Room types</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Type</th><th class="num">Sleeps</th><th class="num">Rate per night</th><th class="num">Rooms</th><th></th></tr></thead><tbody>${types}</tbody></table></div></section>
+  <section><h2 style="font-size:1rem">All rooms</h2>${grid}</section>`;
+}
+
+/* ---- guests ---- */
+function vGuests() {
+  const q = ui.q.toLowerCase();
+  const rows = db.guests.filter(g => !q || `${g.first_name} ${g.last_name} ${g.email}`.toLowerCase().includes(q)).map(g => {
+    const n = db.reservations.filter(r => r.guest_id === g.guest_id).length;
+    return `<tr><td><b>${esc(g.first_name)} ${esc(g.last_name)}</b></td><td>${esc(g.email)}</td><td class="mono">${esc(g.phone || '')}</td><td class="num">${n}</td><td class="muted small">${esc(g.created_at)}</td>
+      <td class="act"><button class="btn sm" data-act="res-for" data-id="${g.guest_id}">Book</button>${delBtn('del-guest', g.guest_id)}</td></tr>`;
+  }).join('');
+  return head('Guests', 'Every guest needs a unique email. Guests with reservations cannot be deleted.', `<button class="btn primary" data-act="new-guest">New guest</button>`) + `
+  <div class="toolbar"><span class="muted small">${db.guests.length} guests</span><input class="search" id="q" type="search" placeholder="Search name or email" value="${esc(ui.q)}" aria-label="Search guests"></div>
+  <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th class="num">Stays</th><th>Registered</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No guests match.</td></tr>`}</tbody></table></div></div>`;
+}
+
+/* ---- payments ---- */
+function vPayments() {
+  const f = ui.payFilter, rows = db.payments.filter(p => f === 'all' || p.status === f).slice().sort((a, b) => b.payment_id - a.payment_id).map(p => {
+    const r = byId(db, 'reservations', 'reservation_id', p.reservation_id);
+    const acts = PAY_FLOW[p.status].map(n => `<button class="btn sm ${n === 'success' ? 'primary' : ''}" data-act="pay-status" data-id="${p.payment_id}" data-next="${n}">${n === 'success' ? 'Mark paid' : label(n)}</button>`).join('');
+    return `<tr><td>#${p.payment_id}</td><td><a href="#reservations" data-act="res-detail" data-id="${p.reservation_id}">#${p.reservation_id}</a> <span class="muted">${esc(r ? guestName(db, r.guest_id) : '')}</span></td><td class="num">${money(p.amount)}</td><td>${esc(label(p.method))}</td><td>${badge(p.status)}</td><td class="mono">${esc(p.transaction_reference || 'none')}</td><td class="muted small">${esc(p.paid_at || '')}</td><td class="act">${acts}</td></tr>`;
+  }).join('');
+  const seg = ['all', ...PAY_STATUS].map(k => `<button data-act="pay-filter" data-id="${k}" aria-pressed="${f === k}">${label(k)}</button>`).join('');
+  const sum = s => db.payments.filter(p => p.status === s).reduce((a, p) => a + p.amount, 0);
+  return head('Payments', 'Amounts must be positive and every transaction reference is unique.', `<button class="btn primary" data-act="new-pay">Record payment</button>`) + `
+  <div class="grid tiles"><div class="tile"><div class="k">Received</div><div class="v">${money(sum('success'))}</div></div><div class="tile"><div class="k">Pending</div><div class="v">${money(sum('pending'))}</div></div><div class="tile"><div class="k">Refunded</div><div class="v">${money(sum('refunded'))}</div></div></div>
+  <div class="toolbar"><div class="seg" role="group" aria-label="Filter">${seg}</div></div>
+  <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Reservation</th><th class="num">Amount</th><th>Method</th><th>Status</th><th>Reference</th><th>Paid at</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="8" class="empty">No payments.</td></tr>`}</tbody></table></div></div>`;
+}
+
+/* ---- housekeeping ---- */
+function vHousekeeping() {
+  const col = (s, title) => {
+    const ts = db.tasks.filter(t => t.status === s).sort((a, b) => b.scheduled_for.localeCompare(a.scheduled_for));
+    const emp = t => { const e = byId(db, 'employees', 'employee_id', t.employee_id); return e ? `${e.first_name} ${e.last_name}` : '?'; };
+    return `<section class="card col"><h2>${title} <span class="badge b-mute">${ts.length}</span></h2>${ts.map(t => `<div class="task"><div style="display:flex;justify-content:space-between;gap:8px"><b>Room ${esc(roomNo(db, t.room_id))}</b>${badge(t.status)}</div>
+      <div class="small muted">${esc(emp(t))} · ${esc(t.scheduled_for)}${t.completed_at ? `<br>Completed ${esc(t.completed_at)}` : ''}</div>
+      ${TASK_FLOW[t.status].map(n => `<div><button class="btn sm primary" data-act="task-next" data-id="${t.task_id}" data-next="${n}">${n === 'in_progress' ? 'Start cleaning' : 'Mark completed'}</button></div>`).join('')}</div>`).join('') || '<div class="empty">Nothing here.</div>'}</section>`;
+  };
+  const staff = db.employees.map(e => `<tr><td><b>${esc(e.first_name)} ${esc(e.last_name)}</b></td><td>${esc(label(e.role))}</td><td>${esc(e.email)}</td><td>${badge(e.active_status)}</td><td class="act">${delBtn('del-emp', e.employee_id)}</td></tr>`).join('');
+  return head('Housekeeping', 'Checking a guest out creates a cleaning task. Completing it frees the room.', `<button class="btn" data-act="new-emp">New employee</button><button class="btn primary" data-act="new-task">New task</button>`) + `
+  <div class="grid board">${col('pending', 'Pending')}${col('in_progress', 'In progress')}${col('completed', 'Completed')}</div>
+  <section class="card" style="margin-top:14px"><h2>Staff</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>${staff}</tbody></table></div></section>`;
+}
+
+/* ---- test lab ---- */
+function vTestLab() {
+  if (!ui.tests) ui.tests = runAllTests();
+  const R = ui.tests, passed = R.filter(x => x.pass).length, rate = Math.round(passed / R.length * 1000) / 10;
+  const rows = R.map(x => `<tr><td><b>${x.id}</b></td><td>${esc(x.area)}</td><td>${esc(x.scenario)}<div class="muted small">Expected: ${esc(x.expected)}</div></td><td>${x.pass ? '<span class="badge b-good">Passed</span>' : '<span class="badge b-bad">Failed</span>'}</td><td class="small">${esc(x.actual)}</td></tr>`).join('');
+  return head('Test Lab', 'The 35 test cases from the project plan, run live against the same rules that power this console. Each case starts from a fresh copy of the demo data.', `<button class="btn primary" data-act="run-tests">Run all tests</button>`) + `
+  <section class="card" style="margin-bottom:14px"><div class="sumbar"><div><div class="muted small">Pass rate</div><div class="big">${rate}%</div></div>
+    <div class="meter" role="img" aria-label="${passed} of ${R.length} passed"><i class="${passed < R.length ? 'low' : ''}" style="width:${rate}%"></i></div>
+    <div><b>${passed}</b> passed <span class="muted">·</span> <b>${R.length - passed}</b> failed <span class="muted">·</span> ${R.length} executed</div></div></section>
+  <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Module</th><th>Scenario</th><th>Result</th><th>Actual result</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* ---- sheets and forms ---- */
+function openSheet(html) {
+  const root = $('#sheet-root'); root.innerHTML = `<div class="scrim" data-act="close-sheet"></div><section class="sheet" role="dialog" aria-modal="true">${html}</section>`;
+  root.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
+  const first = root.querySelector('input,select'); if (first) setTimeout(() => first.focus({ preventScroll: true }), 60);
+}
+function closeSheet() {
+  const root = $('#sheet-root'); root.classList.remove('open'); setTimeout(() => { if (!root.classList.contains('open')) { root.classList.remove('on'); root.innerHTML = ''; } }, 280);
+}
+function fieldHTML(f) {
+  const id = 'f_' + f.name, v = f.value ?? '';
+  const input = f.type === 'select' ? `<select id="${id}" name="${f.name}">${f.options.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select>`
+    : `<input id="${id}" name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ''} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ''} autocomplete="off">`;
+  return `<label class="fld ${f.wide ? 'wide' : ''}" for="${id}"><span>${esc(f.label)}</span>${input}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`;
+}
+function openForm({ title, fields, submit = 'Save', onSubmit, ok: okMsg }) {
+  openSheet(`<h2>${esc(title)}</h2><form class="form" id="sheet-form" novalidate>${fields.map(fieldHTML).join('')}<div id="form-errs" class="errs" hidden></div><div class="foot"><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary">${esc(submit)}</button></div></form>`);
+  $('#sheet-form').addEventListener('submit', e => {
+    e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); const res = onSubmit(o);
+    if (res.ok) { closeSheet(); commit(typeof okMsg === 'function' ? okMsg(res) : okMsg); } else showErrs(res.errors);
+  });
+}
+function showErrs(errs) {
+  const box = $('#form-errs'); if (!box) return; box.hidden = false;
+  box.innerHTML = `<b>${errs.length > 1 ? 'Fix these to continue' : 'Fix this to continue'}</b><ul>${errs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+}
+const guestOpts = () => db.guests.map(g => [g.guest_id, `${g.first_name} ${g.last_name}`]);
+const typeOpts = () => db.roomTypes.map(t => [t.room_type_id, `${t.name} (sleeps ${t.max_occupancy})`]);
+const roomOpts = () => db.rooms.slice().sort((a, b) => a.room_number.localeCompare(b.room_number)).map(r => [r.room_id, `Room ${r.room_number}, ${typeOf(db, r).name}`]);
+
+function openReservation(pre = {}) {
+  const T = todayStr();
+  const rs = { guest: pre.guest || (db.guests[0] && db.guests[0].guest_id), cin: pre.cin || T, cout: pre.cout || addDays(T, 2), adults: 2, children: 0, sel: new Map() };
+  if (pre.room) rs.sel.set(Number(pre.room), 2);
+  const roomsSorted = () => db.rooms.slice().sort((a, b) => a.room_number.localeCompare(b.room_number));
+  const datesOk = () => validDate(rs.cin) && validDate(rs.cout) && ms(rs.cout) > ms(rs.cin);
+  function spread() {
+    const ids = [...rs.sel.keys()], total = (Number(rs.adults) || 0) + (Number(rs.children) || 0);
+    const caps = ids.map(id => typeOf(db, byId(db, 'rooms', 'room_id', id)).max_occupancy); const occ = ids.map(() => 1); let left = total - ids.length;
+    ids.forEach((id, i) => { const add = Math.max(0, Math.min(left, caps[i] - 1)); occ[i] += add; left -= add; }); ids.forEach((id, i) => rs.sel.set(id, occ[i]));
+  }
+  function pick() {
+    $('#room-pick').innerHTML = roomsSorted().map(r => {
+      const rt = typeOf(db, r); let note = `${money(rt.base_rate)} · sleeps ${rt.max_occupancy}`, off = false;
+      if (r.status === 'maintenance') { note = 'Under maintenance'; off = true; }
+      else if (datesOk() && conflicts(db, r.room_id, rs.cin, rs.cout).length) { note = 'Booked for these dates'; off = true; }
+      const on = rs.sel.has(r.room_id) && !off;
+      if (off) rs.sel.delete(r.room_id);
+      return `<label class="${off ? 'off' : ''}"><input type="checkbox" data-room="${r.room_id}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span><b>Room ${esc(r.room_number)}</b> <span class="muted">${esc(rt.name)}</span><br><span class="muted small">${esc(note)}</span></span>${on ? `<input type="number" min="1" max="${rt.max_occupancy}" data-occ="${r.room_id}" value="${rs.sel.get(r.room_id)}" aria-label="Guests in room ${esc(r.room_number)}">` : '<span></span>'}</label>`;
+    }).join(''); est();
+  }
+  function est() {
+    const n = datesOk() ? nightsBetween(rs.cin, rs.cout) : 0, rate = [...rs.sel.keys()].reduce((s, id) => s + typeOf(db, byId(db, 'rooms', 'room_id', id)).base_rate, 0);
+    $('#est').textContent = n && rs.sel.size ? `${n} night${n > 1 ? 's' : ''} · estimate ${money(n * rate)}` : 'Pick dates and rooms for an estimate';
+  }
+  openSheet(`<h2>New reservation</h2><form class="form" id="res-form" novalidate>
+    ${fieldHTML({ name: 'guest_id', label: 'Guest', type: 'select', options: guestOpts(), value: rs.guest, wide: true })}
+    ${fieldHTML({ name: 'check_in', label: 'Check-in', type: 'date', value: rs.cin })}${fieldHTML({ name: 'check_out', label: 'Check-out', type: 'date', value: rs.cout })}
+    ${fieldHTML({ name: 'adults', label: 'Adults', type: 'number', value: 2 })}${fieldHTML({ name: 'children', label: 'Children', type: 'number', value: 0 })}
+    <div class="fld wide"><span>Rooms (booked rooms are greyed out)</span></div><div class="pick" id="room-pick"></div>
+    <div id="form-errs" class="errs" hidden></div>
+    <div class="foot"><span class="est" id="est"></span><button type="button" class="btn" data-act="close-sheet">Cancel</button><button type="submit" class="btn primary">Create reservation</button></div></form>`);
+  const f = $('#res-form'); spread(); pick();
+  f.addEventListener('input', e => {
+    const n = e.target.name;
+    if (n === 'check_in') { rs.cin = e.target.value; pick(); } else if (n === 'check_out') { rs.cout = e.target.value; pick(); }
+    else if (n === 'adults' || n === 'children') { rs[n] = e.target.value; spread(); pick(); }
+    else if (e.target.dataset.occ) { rs.sel.set(Number(e.target.dataset.occ), e.target.value); est(); }
+  });
+  f.addEventListener('change', e => {
+    if (e.target.dataset.room) { const id = Number(e.target.dataset.room); if (e.target.checked) rs.sel.set(id, 1); else rs.sel.delete(id); spread(); pick(); }
+  });
+  f.addEventListener('submit', e => {
+    e.preventDefault(); const o = Object.fromEntries(new FormData(f));
+    const res = createReservation(db, { guest_id: o.guest_id, check_in: o.check_in, check_out: o.check_out, adults: o.adults, children: o.children, rooms: [...rs.sel.entries()].map(([room_id, occupancy]) => ({ room_id, occupancy })) });
+    if (res.ok) { closeSheet(); commit(`Reservation #${res.id} created`); } else showErrs(res.errors);
+  });
+}
+function openResDetail(id) {
+  const r = byId(db, 'reservations', 'reservation_id', id); if (!r) return;
+  const total = resTotal(db, r), paid = resPaid(db, r);
+  const rooms = resRoomsOf(db, id).map(x => `<tr><td>Room ${esc(roomNo(db, x.room_id))}</td><td class="num">${x.occupancy} guest${x.occupancy > 1 ? 's' : ''}</td><td class="num">${money(x.nightly_rate)}</td><td class="num">${money(x.nightly_rate * resNights(r))}</td></tr>`).join('');
+  const pays = db.payments.filter(p => p.reservation_id === id).map(p => `<tr><td>${money(p.amount)}</td><td>${esc(label(p.method))}</td><td>${badge(p.status)}</td><td class="mono">${esc(p.transaction_reference || 'none')}</td></tr>`).join('');
+  openSheet(`<h2>Reservation #${id} ${badge(r.status)}</h2>
+    <dl class="kv"><dt>Guest</dt><dd>${esc(guestName(db, r.guest_id))}</dd><dt>Stay</dt><dd>${esc(r.check_in)} to ${esc(r.check_out)} (${resNights(r)} nights)</dd><dt>Party</dt><dd>${r.adults} adults, ${r.children} children</dd><dt>Booked</dt><dd>${esc(r.booked_at)}</dd><dt>Balance</dt><dd><b>${money(Math.max(0, total - paid))}</b> of ${money(total)} (${money(paid)} paid)</dd></dl>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Room</th><th class="num">Occupancy</th><th class="num">Rate (locked)</th><th class="num">Total</th></tr></thead><tbody>${rooms}</tbody></table></div>
+    <h3 style="margin:16px 0 6px;font-size:.95rem">Payments</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Reference</th></tr></thead><tbody>${pays || `<tr><td colspan="4" class="empty">No payments yet.</td></tr>`}</tbody></table></div>
+    <div class="foot" style="margin-top:14px"><button class="btn" data-act="close-sheet">Close</button><button class="btn primary" data-act="new-pay" data-id="${id}">Record payment</button></div>`);
+}
+
+/* ---- actions ---- */
+const A = {
+  'close-sheet': () => closeSheet(),
+  'theme': () => { const r = document.documentElement, cur = r.dataset.theme || 'auto', nx = { auto: 'light', light: 'dark', dark: 'auto' }[cur]; if (nx === 'auto') delete r.dataset.theme; else r.dataset.theme = nx; $('#theme-btn').textContent = 'Theme: ' + nx; },
+  'new-res': () => openReservation(),
+  'res-for': id => openReservation({ guest: id }),
+  'book-room': id => { closeSheet(); setView('reservations'); openReservation({ room: id, cin: ui.avail && ui.avail.cin, cout: ui.avail && ui.avail.cout }); },
+  'res-detail': id => openResDetail(Number(id)),
+  'res-filter': id => { ui.resFilter = id; render(); },
+  'res-status': (id, el) => run(setReservationStatus(db, Number(id), el.dataset.next), el.dataset.next === 'checked_in' ? 'Guest checked in' : 'Guest checked out. Cleaning task created.'),
+  'res-cancel': id => { if (!arm('res-cancel' + id)) return; run(setReservationStatus(db, Number(id), 'cancelled'), 'Reservation cancelled. Rooms are free again.'); },
+  'new-guest': () => openForm({ title: 'New guest', ok: r => `Guest ${r.id} registered`, onSubmit: o => addGuest(db, o), fields: [
+    { name: 'first_name', label: 'First name' }, { name: 'last_name', label: 'Last name' }, { name: 'email', label: 'Email', type: 'email', wide: true, hint: 'Must be unique.' }, { name: 'phone', label: 'Phone', wide: true, hint: '10 digits, optional.' }] }),
+  'del-guest': id => { if (!arm('del-guest' + id)) return; run(deleteGuest(db, Number(id)), 'Guest deleted'); },
+  'new-type': () => openForm({ title: 'New room type', ok: 'Room type added', onSubmit: o => addRoomType(db, o), fields: [
+    { name: 'name', label: 'Name', wide: true }, { name: 'max_occupancy', label: 'Sleeps (max)', type: 'number', value: 2 }, { name: 'base_rate', label: 'Rate per night (₹)', type: 'number', value: 3000 }, { name: 'description', label: 'Description', wide: true }] }),
+  'edit-type': id => { const t = byId(db, 'roomTypes', 'room_type_id', id); openForm({ title: `Edit ${t.name}`, ok: 'Room type updated. Existing bookings keep their rate.', onSubmit: o => updateRoomType(db, t.room_type_id, o), fields: [
+    { name: 'max_occupancy', label: 'Sleeps (max)', type: 'number', value: t.max_occupancy }, { name: 'base_rate', label: 'Rate per night (₹)', type: 'number', value: t.base_rate, hint: 'Applies to new bookings only.' }] }); },
+  'del-type': id => { if (!arm('del-type' + id)) return; run(deleteRoomType(db, Number(id)), 'Room type deleted'); },
+  'new-room': () => openForm({ title: 'New room', ok: 'Room added', onSubmit: o => addRoom(db, o), fields: [
+    { name: 'room_number', label: 'Room number', hint: 'Must be unique.' }, { name: 'floor', label: 'Floor', value: '1' }, { name: 'room_type_id', label: 'Room type', type: 'select', options: typeOpts(), wide: true }] }),
+  'del-room': id => { if (!arm('del-room' + id)) return; run(deleteRoom(db, Number(id)), 'Room deleted'); },
+  'room-maint': id => run(setRoomStatus(db, Number(id), 'maintenance'), 'Room taken out of service'),
+  'room-ready': id => run(setRoomStatus(db, Number(id), 'available'), 'Room back in service'),
+  'new-pay': id => { closeSheet(); setTimeout(() => openForm({ title: 'Record payment', ok: 'Payment recorded', onSubmit: o => addPayment(db, o), fields: [
+    { name: 'reservation_id', label: 'Reservation', type: 'select', wide: true, value: id, options: db.reservations.map(r => [r.reservation_id, `#${r.reservation_id} ${guestName(db, r.guest_id)} (${r.check_in})`]) },
+    { name: 'amount', label: 'Amount (₹)', type: 'number', step: '0.01', hint: 'Must be greater than 0.' }, { name: 'method', label: 'Method', type: 'select', options: PAY_METHODS.map(m => [m, label(m)]) },
+    { name: 'status', label: 'Status', type: 'select', options: [['success', 'Success'], ['pending', 'Pending'], ['failed', 'Failed']] }, { name: 'transaction_reference', label: 'Transaction reference', hint: 'Optional. Must be unique.' }] }), id ? 300 : 0); },
+  'pay-status': (id, el) => run(setPaymentStatus(db, Number(id), el.dataset.next), 'Payment updated'),
+  'pay-filter': id => { ui.payFilter = id; render(); },
+  'new-emp': () => openForm({ title: 'New employee', ok: 'Employee added', onSubmit: o => addEmployee(db, o), fields: [
+    { name: 'first_name', label: 'First name' }, { name: 'last_name', label: 'Last name' }, { name: 'email', label: 'Email', type: 'email', wide: true, hint: 'Must be unique.' },
+    { name: 'role', label: 'Role', type: 'select', options: ROLES.map(r => [r, label(r)]) }, { name: 'active_status', label: 'Status', type: 'select', options: [['active', 'Active'], ['inactive', 'Inactive']] }] }),
+  'del-emp': id => { if (!arm('del-emp' + id)) return; run(deleteEmployee(db, Number(id)), 'Employee deleted'); },
+  'new-task': () => openForm({ title: 'New housekeeping task', ok: 'Task created', onSubmit: o => addTask(db, o), fields: [
+    { name: 'room_id', label: 'Room', type: 'select', options: roomOpts(), wide: true },
+    { name: 'employee_id', label: 'Assign to', type: 'select', options: db.employees.filter(e => e.active_status === 'active').map(e => [e.employee_id, `${e.first_name} ${e.last_name}`]) }, { name: 'scheduled_for', label: 'Date', type: 'date', value: todayStr() }] }),
+  'task-next': (id, el) => run(updateTask(db, Number(id), { status: el.dataset.next }), el.dataset.next === 'completed' ? 'Task completed. Room is ready.' : 'Cleaning started'),
+  'run-tests': () => { ui.tests = runAllTests(); render(); const p = ui.tests.filter(x => x.pass).length; toast(`${p} of ${ui.tests.length} tests passed`); },
+  'reset': () => { if (!arm('reset')) return; db = seedDb(); ui.tests = null; commit('Demo data restored'); }
+};
+function arm(key) { if (ui.arm === key) { ui.arm = null; return true; } ui.arm = key; render(); clearTimeout(arm.t); arm.t = setTimeout(() => { if (ui.arm === key) { ui.arm = null; render(); } }, 3000); return false; }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (el.closest('[data-stop]') && el.tagName === 'TR') return;
+  const act = el.dataset.act; if (el.tagName === 'A') e.preventDefault();
+  if (A[act]) { e.stopPropagation(); A[act](el.dataset.id, el); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'avail-form') { e.preventDefault(); ui.avail = { cin: $('#av-in').value, cout: $('#av-out').value }; render(); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { ui.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet-root').classList.contains('on')) closeSheet(); });
+
+function setView(v) { if (!VIEWS.some(x => x[0] === v)) v = 'dashboard'; ui.view = v; ui.q = ''; ui.arm = null; if (location.hash !== '#' + v) { try { location.hash = v; } catch (e) {} } render(); window.scrollTo(0, 0); }
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (v && v !== ui.view) { ui.view = VIEWS.some(x => x[0] === v) ? v : 'dashboard'; ui.q = ''; render(); } });
+ui.view = VIEWS.some(x => x[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
+render();
+</script>
